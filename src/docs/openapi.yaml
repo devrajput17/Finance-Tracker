@@ -1,0 +1,256 @@
+openapi: 3.0.3
+info:
+  title: Personal Finance Tracker API
+  version: 1.0.0
+servers:
+  - url: http://localhost:4000/api
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    User:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        email: { type: string }
+        role: { type: string, enum: [admin, user, read-only] }
+        created_at: { type: string, format: date-time }
+    Category:
+      type: object
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        created_at: { type: string, format: date-time }
+    Transaction:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        user_id: { type: string, format: uuid }
+        category_id: { type: integer, nullable: true }
+        type: { type: string, enum: [income, expense] }
+        amount: { type: number }
+        description: { type: string, nullable: true }
+        occurred_on: { type: string, format: date }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+security:
+  - bearerAuth: []
+paths:
+  /auth/register:
+    post:
+      summary: Register a new user
+      tags: [Auth]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, email, password]
+              properties:
+                name: { type: string }
+                email: { type: string, format: email }
+                password: { type: string, format: password }
+                role: { type: string, enum: [admin, user, read-only] }
+      responses:
+        "201":
+          description: Created
+  /auth/login:
+    post:
+      summary: Login
+      tags: [Auth]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string, format: email }
+                password: { type: string, format: password }
+      responses:
+        "200":
+          description: OK
+  /users:
+    get:
+      summary: List users (admin only)
+      tags: [Users]
+      responses:
+        "200": { description: OK }
+  /users/{id}:
+    get:
+      summary: Get a user by ID (admin only)
+      tags: [Users]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200": { description: OK }
+  /users/{id}/role:
+    patch:
+      summary: Set user role (admin only)
+      tags: [Users]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [role]
+              properties:
+                role: { type: string, enum: [admin, user, read-only] }
+      responses:
+        "200": { description: Updated }
+  /categories:
+    get:
+      summary: List categories (cached)
+      tags: [Categories]
+      responses:
+        "200": { description: OK }
+    post:
+      summary: Create a category (admin)
+      tags: [Categories]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: { type: string }
+      responses:
+        "201": { description: Created }
+  /categories/{id}:
+    put:
+      summary: Update a category (admin)
+      tags: [Categories]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: { type: string }
+      responses:
+        "200": { description: OK }
+    delete:
+      summary: Delete a category (admin)
+      tags: [Categories]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer }
+      responses:
+        "200": { description: OK }
+  /transactions:
+    get:
+      summary: List transactions (with filters & pagination)
+      tags: [Transactions]
+      parameters:
+        - in: query
+          name: page
+          schema: { type: integer }
+        - in: query
+          name: limit
+          schema: { type: integer }
+        - in: query
+          name: sortBy
+          schema: { type: string, example: occurred_on.desc }
+        - in: query
+          name: type
+          schema: { type: string, enum: [income, expense] }
+        - in: query
+          name: categoryId
+          schema: { type: string }
+        - in: query
+          name: minAmount
+          schema: { type: string }
+        - in: query
+          name: maxAmount
+          schema: { type: string }
+        - in: query
+          name: from
+          schema: { type: string, format: date }
+        - in: query
+          name: to
+          schema: { type: string, format: date }
+        - in: query
+          name: q
+          schema: { type: string }
+      responses:
+        "200": { description: OK }
+    post:
+      summary: Create transaction (admin/user)
+      tags: [Transactions]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Transaction'
+      responses:
+        "201": { description: Created }
+  /transactions/{id}:
+    get:
+      summary: Get transaction by ID (owned or admin)
+      tags: [Transactions]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200": { description: OK }
+    put:
+      summary: Update transaction (owned)
+      tags: [Transactions]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Transaction'
+      responses:
+        "200": { description: OK }
+    delete:
+      summary: Delete transaction (owned)
+      tags: [Transactions]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200": { description: OK }
+  /analytics/overview:
+    get:
+      summary: Analytics overview (cached per-user for 15m)
+      tags: [Analytics]
+      responses:
+        "200": { description: OK }
